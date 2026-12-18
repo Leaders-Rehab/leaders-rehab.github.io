@@ -2888,6 +2888,10 @@ function videLocal(){try{for(const k of Object.keys(localStorage))if(k==="lec"||
 #semaine .acti .choix button[aria-pressed="true"]{background:#232a7c;border-color:#232a7c;color:#fff}
 .acti .dit{flex-basis:100%;margin:0;font-style:italic;overflow-wrap:anywhere}
 .acti .saisie{flex-basis:100%}.acti textarea{width:100%;box-sizing:border-box;font:inherit;border:1px solid #c9d5f0;border-radius:10px;padding:8px;margin-bottom:6px}
+.acti .jours{flex-basis:100%;display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+#semaine .acti .jours button{padding:6px 0;text-align:center;min-width:0}
+#semaine .acti .jours button[aria-pressed="true"]{background:#1f8a4c;border-color:#1f8a4c;color:#fff}
+#semaine .acti{border-top:1px solid #e3e9f8;padding:12px 0}
 details.jour{display:block}details.jour summary{cursor:pointer}
 #obsd{border:0;border-radius:18px;padding:18px;width:min(92vw,460px);color:#1c2152;background:#fff}
 #obsd::backdrop{background:#060a1ecc}
@@ -2896,17 +2900,10 @@ details.jour{display:block}details.jour summary{cursor:pointer}
 #obsd button.pri{background:#ffb93b;border-color:#ffb93b;color:#3a2300}
 #obsd li{margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere}
 </style>
-<dialog id="obsd"></dialog>
 <script>
 /* ---------- observations des parents et programme de la semaine ---------- */
-const SV={fr:{btn:"✍️ Mon observation",titre:"Mon observation",aide:"Comment ça s’est passé ? (visible par l’orthophoniste)",env:"Envoyer",fer:"Fermer",ok:"Merci, c’est envoyé.",ko:"Échec de l’envoi. Réessayez.",anc:"Déjà envoyé",sup:"supprimer",prog:"Programme de la semaine",cette:"Cette semaine",proch:"Semaine prochaine",rien:"Rien de prévu pour cette semaine.",libre:"repos",note:"Mot de l’orthophoniste",loc:"fr-FR"},
-ar:{btn:"✍️ ملاحظتي",titre:"ملاحظتي",aide:"كيف كان النشاط؟ (يراها أخصائي تقويم النطق)",env:"إرسال",fer:"إغلاق",ok:"شكرا، تم الإرسال.",ko:"لم يتم الإرسال. أعد المحاولة.",anc:"أرسلت سابقا",sup:"حذف",prog:"برنامج الأسبوع",cette:"هذا الأسبوع",proch:"الأسبوع القادم",rien:"لا يوجد برنامج لهذا الأسبوع.",libre:"راحة",note:"كلمة الأخصائي",loc:"ar-TN"}};
-const txtSuivi=()=>SV[L==="ar"?"ar":"fr"];
 const PANNEAUX=["p-kid","p-lvl","p-lvl2","p-lvl3","p-lvl4","p-lvl5"];
 const enfantCourant=()=>fc===null?null:(KIDS[fc]||[])[ki]||null;
-const lundi=decal=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7)+7*decal);return d};
-const cleJour=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
-const jourDe=(debut,i)=>{const d=new Date(debut);d.setDate(d.getDate()+i);return d};
 function cleActivite(a){
   if(a.querySelector("[data-lvl]"))return null;
   const h=a.querySelector("h3");if(!h)return null;
@@ -2924,88 +2921,47 @@ function catalogue(id,langue){
   }finally{[fc,ki,L]=avant;if(enfantCourant()){kidActs();lvlUI()}}
   return liste;
 }
-async function ouvreObservation(child,k,titre){
-  const d=document.getElementById("obsd"),x=txtSuivi();d.dir=L==="ar"?"rtl":"ltr";
-  d.innerHTML=`<h3>${x.titre}</h3><p><b>${esc0(titre)}</b></p><p>${x.aide}</p><textarea maxlength="1000"></textarea>
-  <p><button type="button" class="pri" data-env>${x.env}</button> <button type="button" data-fer>${x.fer}</button> <span data-msg></span></p><div data-anc></div>`;
-  const anciennes=async()=>{
-    try{const l=(await SUIVI.observations(child)).filter(o=>o.key===k);
-      d.querySelector("[data-anc]").innerHTML=l.length?`<h4>${x.anc}</h4><ul>${l.map(o=>`<li><small>${o.date.toLocaleDateString(x.loc)}</small> : ${esc0(o.text)}${o.mien?` <button type="button" data-sup="${esc0(o.id)}">${x.sup}</button>`:""}</li>`).join("")}</ul>`:"";
-      for(const b of d.querySelectorAll("[data-sup]"))b.onclick=async()=>{await SUIVI.supprime(b.dataset.sup);anciennes()};
-    }catch(e){console.error(e)}
-  };
-  d.querySelector("[data-fer]").onclick=()=>d.close();
-  d.querySelector("[data-env]").onclick=async ev=>{
-    const z=d.querySelector("textarea"),texte=z.value.trim(),m=d.querySelector("[data-msg]");if(!texte)return;ev.target.disabled=true;
-    try{await SUIVI.ajoute(child,k,titre,texte);z.value="";m.textContent=x.ok;anciennes()}catch(e){console.error(e);m.textContent=x.ko}
-    ev.target.disabled=false;
-  };
-  d.showModal();anciennes();
-}
-const TXT_COCHE={fr:{dern:"Semaine dernière",fait:"✅ Fait",pas:"❌ Pas fait",rien:"Rien à signaler",ecr:"✍️ J’ai une observation",env:"Envoyer",venir:"à venir",libre:"repos",aide:"Pour chaque activité : l’avez-vous faite, et avez-vous remarqué quelque chose ?",sans:"Pas encore de programme : indiquez les activités que vous avez faites.",ko:"Échec. Réessayez."},
-ar:{dern:"الأسبوع الماضي",fait:"✅ أنجزناه",pas:"❌ لم ننجزه",rien:"لا ملاحظات",ecr:"✍️ لدي ملاحظة",env:"إرسال",venir:"لاحقا",libre:"راحة",aide:"لكل نشاط: هل أنجزتموه؟ وهل لاحظتم شيئا؟",sans:"لا يوجد برنامج بعد: حددوا الأنشطة التي أنجزتموها.",ko:"لم يتم الحفظ. أعيدوا المحاولة."}};
-let decalage=0,signature="";
+/* une seule semaine : lundi 21 au dimanche 27 decembre 2026 */
+const SEMAINE="2026-12-21",JOURS=[0,1,2,3,4,5,6].map(i=>new Date(2026,11,21+i,12));
+const TXT_SEM={fr:{loc:"fr-FR",titre:"Semaine du 21 au 27 décembre",aide:"Pour chaque activité, touchez les jours où vous l’avez faite. Ajoutez une observation si vous en avez une.",obs:"Observation (facultatif)",env:"Envoyer l’observation",ok:"Enregistré ✓",ko:"Échec. Réessayez."},
+ar:{loc:"ar-TN",titre:"الأسبوع من 21 إلى 27 ديسمبر",aide:"لكل نشاط، المسوا الأيام التي أنجزتموه فيها. أضيفوا ملاحظة إن وجدت.",obs:"ملاحظة (اختياري)",env:"إرسال الملاحظة",ok:"تم الحفظ ✓",ko:"لم يتم الحفظ. أعيدوا المحاولة."}};
+let signature="";
 async function programme(){
   const id=enfantCourant(),hote=document.getElementById("p-kid")?.querySelector(".wrap");if(!id||!hote)return;
   let z=document.getElementById("semaine");
   if(!z){z=document.createElement("section");z.id="semaine";const h=hote.querySelector("h2");h?h.after(z):hote.prepend(z)}
-  const x=txtSuivi(),y=TXT_COCHE[L==="ar"?"ar":"fr"],sig=id+L+decalage;signature=sig;
-  let plan={},suivi={};try{[plan,suivi]=await Promise.all([SUIVI.plan(id),SUIVI.suivi(id)])}catch(e){console.error(e)}
+  const x=TXT_SEM[L==="ar"?"ar":"fr"],sig=id+L;signature=sig;
+  let suivi={};try{suivi=await SUIVI.suivi(id)}catch(e){console.error(e)}
   if(signature!==sig)return;
-  const debut=lundi(decalage),sem=cleJour(debut),w=plan[sem],rep=suivi[sem]||{},cat=catalogue(id),noms=new Map(cat.map(a=>[a.k,a.t]));
-  const planifie=!!w&&Object.values(w.days||{}).some(l=>l.length),aujourdhui=cleJour(new Date());
-  const jours=[0,1,2,3,4,5,6].map(i=>{
-    const d=jourDe(debut,i),futur=cleJour(d)>aujourdhui,liste=[...(planifie?(w.days[i]||[]):cat)];
-    for(const[k,r]of Object.entries(rep[i]||{}))if(!liste.some(a=>a.k===k))liste.push({k,t:r.t});
-    return{i,d,futur,liste};
-  });
-  const ligne=(j,a)=>{
-    const r=(rep[j.i]||{})[a.k]||{},nom=esc0(noms.get(a.k)||a.t),att=`data-j="${j.i}" data-k="${esc0(a.k)}" data-t="${esc0(a.t)}"`;
-    return`<div class="acti" ${att}><button type="button" class="nom" data-ouvre="${esc0(a.k)}">${nom}</button>${j.futur?`<small>${y.venir}</small>`:`
-      <span class="choix"><button type="button" data-fait="1" aria-pressed="${r.fait===true}">${y.fait}</button><button type="button" data-fait="0" aria-pressed="${r.fait===false}">${y.pas}</button></span>
-      <span class="choix"><button type="button" data-rien aria-pressed="${r.obs===""}">${y.rien}</button><button type="button" data-ecr aria-pressed="${!!r.obs}">${y.ecr}</button></span>
-      ${r.obs?`<p class="dit">« ${esc0(r.obs)} »</p>`:""}<div class="saisie" hidden><textarea maxlength="600" rows="3">${esc0(r.obs||"")}</textarea><button type="button" data-env>${y.env}</button></div>`}</div>`;
-  };
-  z.innerHTML=`<h3>📅 ${x.prog}</h3><div class="onglets">${[[-1,y.dern],[0,x.cette],[1,x.proch]].map(([n,t])=>`<button type="button" data-d="${n}" aria-pressed="${n===decalage}">${t}</button>`).join("")}</div>
-  <p>${planifie?y.aide:y.sans}</p>${w?.note?`<p><b>${x.note} :</b> ${esc0(w.note)}</p>`:""}<p class="etat" role="status"></p>
-  ${jours.map(j=>{const nomJour=j.d.toLocaleDateString(x.loc,{weekday:"long",day:"numeric",month:"long"}),auj=cleJour(j.d)===aujourdhui;
-    /* sans programme, les jours passés sont repliés pour rester lisibles */
-    const corps=j.liste.map(a=>ligne(j,a)).join("")||`<small>${y.libre}</small>`;
-    return planifie?`<div class="jour${auj?" auj":""}"><b>${nomJour}</b>${corps}</div>`:j.futur?"":`<details class="jour${auj?" auj":""}"${auj?" open":""}><summary><b>${nomJour}</b></summary>${corps}</details>`}).join("")}`;
-  for(const b of z.querySelectorAll("[data-d]"))b.onclick=()=>{decalage=+b.dataset.d;programme()};
+  const rep=suivi[SEMAINE]||{},liste=catalogue(id);
+  z.innerHTML=`<h3>📅 ${x.titre}</h3><p>${x.aide}</p>`+liste.map(a=>{const r=rep[a.k]||{};
+    return`<div class="acti" data-k="${esc0(a.k)}" data-t="${esc0(a.t)}"><button type="button" class="nom">${esc0(a.t)}</button>
+      <div class="jours">${JOURS.map((d,i)=>`<button type="button" data-j="${i}" aria-pressed="${!!r.jours?.[i]}">${d.toLocaleDateString(x.loc,{weekday:"short"})}<br>${d.getDate()}</button>`).join("")}</div>
+      <textarea maxlength="600" rows="2" placeholder="${x.obs}">${esc0(r.obs||"")}</textarea>
+      <button type="button" data-env>${x.env}</button><span class="etat" role="status"></span></div>`}).join("");
   for(const bloc of z.querySelectorAll(".acti")){
-    const j=bloc.dataset.j,k=bloc.dataset.k,t=bloc.dataset.t,q=s=>bloc.querySelector(s);
-    const garde=async champs=>{
-      try{await SUIVI.coche(id,sem,j,k,{t,...champs});
-        const ouverts=[...z.querySelectorAll("details")].map(d=>d.open),haut=scrollY;await programme();
-        z.querySelectorAll("details").forEach((d,n)=>d.open=ouverts[n]);scrollTo(0,haut);
-      }catch(e){console.error(e);z.querySelector(".etat").textContent=y.ko}
+    const k=bloc.dataset.k,t=bloc.dataset.t,etat=bloc.querySelector(".etat"),zone=bloc.querySelector("textarea");
+    const garde=async champs=>{etat.textContent="";
+      try{await SUIVI.coche(id,SEMAINE,k,{t,...champs});etat.textContent=x.ok;return true}
+      catch(e){console.error(e);etat.textContent=x.ko;return false}};
+    for(const b of bloc.querySelectorAll("[data-j]"))b.onclick=async()=>{
+      const v=b.getAttribute("aria-pressed")!=="true";b.setAttribute("aria-pressed",v);
+      if(!await garde({jours:{[b.dataset.j]:v}}))b.setAttribute("aria-pressed",!v);
     };
-    for(const b of bloc.querySelectorAll("[data-fait]"))b.onclick=()=>garde({fait:b.dataset.fait==="1"});
-    if(q("[data-rien]")){
-      q("[data-rien]").onclick=()=>garde({obs:""});
-      q("[data-ecr]").onclick=()=>{q(".saisie").hidden=false;q("textarea").focus()};
-      q("[data-env]").onclick=()=>{const v=q("textarea").value.trim();if(v)garde({obs:v})};
-    }
+    bloc.querySelector("[data-env]").onclick=()=>garde({obs:zone.value.trim()});
+    bloc.querySelector(".nom").onclick=()=>{
+      lvlUI();
+      for(const p of PANNEAUX)for(const a of document.querySelectorAll(`#${p} article.card`))
+        if(cleActivite(a)?.k===k){const c=a.querySelector("button");if(c){c.click();return}panel(p);a.scrollIntoView({block:"center"});return}
+    };
   }
-  for(const b of z.querySelectorAll("[data-ouvre]"))b.onclick=()=>{
-    lvlUI();
-    for(const p of PANNEAUX)for(const a of document.querySelectorAll(`#${p} article.card`))
-      if(cleActivite(a)?.k===b.dataset.ouvre){const c=a.querySelector("button:not(.obsb)");if(c){c.click();return}panel(p);a.scrollIntoView({block:"center"});return}
-  };
 }
 function decore(){
   if(window.ROLE!=="parent")return;
-  for(const p of PANNEAUX)for(const a of document.querySelectorAll(`#${p} article.card:not([data-obs])`)){
-    a.dataset.obs=1;const x=cleActivite(a);if(!x)continue;
-    const q=document.createElement("p");q.className="do";q.innerHTML=`<button type="button" class="obsb">${txtSuivi().btn}</button>`;
-    q.firstChild.onclick=ev=>{ev.stopPropagation();const id=enfantCourant();if(id)ouvreObservation(id,x.k,x.t)};
-    a.append(q);
-  }
   /* classes sans enfant de ce parent : visibles mais grisees */
   for(const b of document.querySelectorAll("#classmenu [data-c]"))b.disabled=!KIDS[b.dataset.c]?.length;
   const id=enfantCourant();
-  if(id&&document.getElementById("p-kid").classList.contains("on")&&signature!==id+L+decalage)programme();
+  if(id&&document.getElementById("p-kid").classList.contains("on")&&(signature!==id+L||!document.getElementById("semaine")))programme();
 }
 let prevu=false;
 new MutationObserver(()=>{if(prevu)return;prevu=true;requestAnimationFrame(()=>{prevu=false;decore()})})
@@ -3070,48 +3026,22 @@ window.SUIVI={
       .map(d=>{const o=d.data();return{id:d.id,key:o.key,title:o.title,text:o.text,mien:o.by===auth.currentUser.uid,date:o.created?.toDate?o.created.toDate():new Date()}});
     return l.sort((a,b)=>b.date-a.date);
   },
-  ajoute:(child,key,title,text)=>addDoc(collection(db,"observations"),{child,key:key.slice(0,200),title:title.slice(0,200),text:text.slice(0,1000),by:auth.currentUser.uid,created:serverTimestamp()}),
-  supprime:id=>deleteDoc(doc(db,"observations",id)),
   async suivi(child){return (await getDoc(doc(db,"suivis",child))).data()?.weeks||{}},
-  coche:(child,semaine,jour,cle,champs)=>setDoc(doc(db,"suivis",child),{weeks:{[semaine]:{[jour]:{[cle]:champs}}}},{merge:true}),
-  async plan(child){return (await getDoc(doc(db,"plans",child))).data()?.weeks||{}},
-  enregistre:(child,semaine,contenu)=>setDoc(doc(db,"plans",child),{weeks:{[semaine]:contenu}},{merge:true})
+  coche:(child,semaine,cle,champs)=>setDoc(doc(db,"suivis",child),{weeks:{[semaine]:{[cle]:champs}}},{merge:true})
 };
-async function vueObservations(e){
-  const corps=$g("ecorps");corps.innerHTML="<p>Chargement…</p>";
-  try{const l=await SUIVI.observations(e.id);if(choisi!==e.id||onglet!=="obs")return;
-    corps.innerHTML=l.length?l.map(o=>`<div class="bloc" style="margin-bottom:10px"><small>${o.date.toLocaleString("fr-FR")}</small><h3>${esc0(o.title)}</h3><p style="white-space:pre-wrap;overflow-wrap:anywhere;margin:0">${esc0(o.text)}</p></div>`).join(""):"<p>Aucune observation des parents pour le moment.</p>";
-  }catch(x){corps.textContent="Lecture impossible : "+x.code}
-}
-let semainePlan=1;
 async function vuePlan(e){
   const corps=$g("ecorps");corps.innerHTML="<p>Chargement…</p>";
   try{
-    const[semaines,suivi]=await Promise.all([SUIVI.plan(e.id),SUIVI.suivi(e.id)]);if(choisi!==e.id||onglet!=="plan")return;
-    const debut=lundi(semainePlan),cle=cleJour(debut),w=semaines[cle]||{days:{},note:""},rep=suivi[cle]||{},activites=catalogue(e.id,"fr");
-    /* une activite deja prevue ou signalee reste visible meme si le dossier a change */
-    for(const l of[...Object.values(w.days||{}),...Object.values(rep).map(o=>Object.entries(o).map(([k,r])=>({k,t:r.t})))])for(const a of l)if(!activites.some(x=>x.k===a.k))activites.push({k:a.k,t:a.t});
-    const jours=[0,1,2,3,4,5,6].map(i=>jourDe(debut,i));
-    const faits=[],notes=[];let oui=0,non=0;
-    for(let i=0;i<7;i++)for(const[k,r]of Object.entries(rep[i]||{})){
-      if(r.fait===true)oui++;if(r.fait===false)non++;
-      faits.push({i,r});
-    }
-    faits.sort((a,b)=>a.i-b.i);
-    const marque=r=>!r?"":(r.fait===true?"✅":r.fait===false?"❌":"")+(r.obs?"💬":"");
-    corps.innerHTML=`<p class="ligne" style="flex-wrap:wrap">${[[1,"Semaine prochaine"],[0,"Cette semaine"],[-1,"Semaine dernière"]].map(([n,t])=>`<button type="button" data-s="${n}" class="${n===semainePlan?"pri":""}">${t}</button>`).join("")}</p>
-    <h3>Du lundi ${jours[0].toLocaleDateString("fr-FR",{day:"numeric",month:"long"})} au dimanche ${jours[6].toLocaleDateString("fr-FR",{day:"numeric",month:"long"})}</h3>
-    <p><b>Réponses des parents :</b> ${oui} fait(s), ${non} non fait(s). <small>✅ fait · ❌ pas fait · 💬 observation</small></p>
-    ${activites.length?`<p>Cochez les jours prévus pour chaque activité.</p><div style="overflow-x:auto"><table class="cal"><tr><th></th>${["Lun","Mar","Mer","Jeu","Ven","Sam","Dim"].map((n,i)=>`<th>${n}<br><small>${jours[i].getDate()}</small></th>`).join("")}</tr>
-    ${activites.map((a,j)=>`<tr><th scope="row">${esc0(a.t)}</th>${jours.map((d,i)=>`<td><input type="checkbox" data-a="${j}" data-j="${i}" aria-label="${esc0(a.t)} ${d.toLocaleDateString("fr-FR",{weekday:"long"})}"${((w.days||{})[i]||[]).some(x=>x.k===a.k)?" checked":""}><div>${marque((rep[i]||{})[a.k])}</div></td>`).join("")}</tr>`).join("")}</table></div>`:"<p>Aucune activité pour cet enfant. Ajoutez des guides dans son dossier.</p>"}
-    <div class="bloc" style="margin-top:12px"><h3>Détail des réponses</h3>${faits.length?faits.map(({i,r})=>`<p style="margin:6px 0;overflow-wrap:anywhere"><b>${jours[i].toLocaleDateString("fr-FR",{weekday:"long",day:"numeric"})}</b> · ${esc0(r.t||"")} : ${r.fait===true?"✅ fait":r.fait===false?"❌ pas fait":"non précisé"}${r.obs?` · 💬 ${esc0(r.obs)}`:r.obs===""?" · rien à signaler":""}</p>`).join(""):"<p>Aucune réponse pour cette semaine.</p>"}</div>
-    <label class="f" style="margin-top:12px">Mot pour les parents (facultatif)<textarea id="pnote" maxlength="600" rows="3">${esc0(w.note||"")}</textarea></label>
-    <button class="pri" type="button" id="psauve">Enregistrer le calendrier</button>`;
-    for(const b of corps.querySelectorAll("[data-s]"))b.onclick=()=>{semainePlan=+b.dataset.s;vuePlan(e)};
-    $g("psauve").onclick=async()=>{
-      const days={};for(let i=0;i<7;i++)days[i]=[...corps.querySelectorAll(`input[data-j="${i}"]:checked`)].map(c=>{const a=activites[+c.dataset.a];return{k:a.k,t:a.t}});
-      try{await SUIVI.enregistre(e.id,cle,{days,note:$g("pnote").value.trim()});msg("Calendrier enregistré.")}catch(x){msg("Échec : "+x.code)}
-    };
+    const[suivi,anciennes]=await Promise.all([SUIVI.suivi(e.id),SUIVI.observations(e.id)]);if(choisi!==e.id||onglet!=="plan")return;
+    const rep=suivi[SEMAINE]||{},activites=catalogue(e.id,"fr");
+    for(const[k,r]of Object.entries(rep))if(!activites.some(a=>a.k===k))activites.push({k,t:r.t||k});
+    const fait=(a,i)=>!!rep[a.k]?.jours?.[i],notes=activites.filter(a=>rep[a.k]?.obs);
+    const total=activites.reduce((n,a)=>n+JOURS.filter((d,i)=>fait(a,i)).length,0);
+    corps.innerHTML=`<h3>Semaine du 21 au 27 décembre : réponses des parents</h3>
+    <p>${total||notes.length?`${total} activité(s) faite(s), ${notes.length} observation(s).`:"Les parents n’ont pas encore répondu."}</p>
+    <div style="overflow-x:auto"><table class="cal"><tr><th></th>${["Lun","Mar","Mer","Jeu","Ven","Sam","Dim"].map((n,i)=>`<th>${n}<br><small>${JOURS[i].getDate()}</small></th>`).join("")}</tr>
+    ${activites.map(a=>`<tr><th scope="row">${esc0(a.t)}</th>${JOURS.map((d,i)=>`<td>${fait(a,i)?"✅":""}</td>`).join("")}</tr>`).join("")}</table></div>
+    <div class="bloc" style="margin-top:12px"><h3>Observations des parents</h3>${notes.map(a=>`<p style="white-space:pre-wrap;overflow-wrap:anywhere"><b>${esc0(a.t)}</b> : ${esc0(rep[a.k].obs)}</p>`).join("")}${anciennes.map(o=>`<p style="white-space:pre-wrap;overflow-wrap:anywhere"><b>${esc0(o.title)}</b> (${o.date.toLocaleDateString("fr-FR")}) : ${esc0(o.text)}</p>`).join("")}${notes.length||anciennes.length?"":"<p>Aucune.</p>"}</div>`;
   }catch(x){console.error(x);corps.textContent="Lecture impossible : "+(x.code||x.message)}
 }
 
@@ -3136,7 +3066,7 @@ onAuthStateChanged(auth,async user=>{
     if(moi.role==="therapist"){$g("open-esp").hidden=false;$g("esp").hidden=false;await chargeParents();couleurs();liste()}
     else{/* un parent ne voit que les classes de ses enfants */
       const st=document.createElement("style");
-      st.textContent=Object.keys(KIDS).filter(g=>!KIDS[g].length).map(g=>`#classmenu [data-c="${g}"]`).join(",")+"{opacity:.35!important;filter:grayscale(1);pointer-events:none;cursor:default!important}";
+      st.textContent=Object.keys(KIDS).filter(g=>!KIDS[g].length).map(g=>`#classmenu [data-c="${g}"]`).join(",")+"{opacity:.45!important;filter:none!important;pointer-events:none;cursor:default!important}";
       document.head.append(st)}
     if(typeof applyLang==="function")applyLang();
   }catch(e){console.error(e);fail("Compte non configuré. Contactez le centre.");await signOut(auth)}
@@ -3234,9 +3164,9 @@ function vueDossier(e){
 function fiche(id){
   const e=enfants.find(x=>x.id===id);if(!e||enCours)return;choisi=id;msg("");$g("esp").classList.add("fiche");
   $g("edet").innerHTML=`<div class="tete"><span class="av">${esc0(e.name[0]||"?")}</span><div><h2>${esc0(e.name)}</h2><small>${esc0(classe(e.group))}</small></div></div>
-    <div class="onglets">${[["acces","🔑 Accès parent"],["progres","⭐ Progrès"],["obs","📝 Observations"],["plan","📅 Calendrier"],["dossier","📁 Dossier"]].map(([k,t])=>`<button type="button" data-o="${k}" aria-pressed="${onglet===k}">${t}</button>`).join("")}</div><div id="ecorps"></div>`;
+    <div class="onglets">${[["acces","🔑 Accès parent"],["progres","⭐ Progrès"],["plan","📅 Calendrier"],["dossier","📁 Dossier"]].map(([k,t])=>`<button type="button" data-o="${k}" aria-pressed="${onglet===k}">${t}</button>`).join("")}</div><div id="ecorps"></div>`;
   for(const b of document.querySelectorAll("#edet [data-o]"))b.onclick=()=>{onglet=b.dataset.o;fiche(id)};
-  ({acces:vueAcces,progres:vueProgres,obs:vueObservations,plan:vuePlan,dossier:vueDossier})[onglet](e);
+  ({acces:vueAcces,progres:vueProgres,plan:vuePlan,dossier:vueDossier})[onglet](e);
   for(const b of document.querySelectorAll("#elist [data-id]"))b.setAttribute("aria-current",b.dataset.id===id);
 }
 const parNumero=(a,b)=>pseudo(a.email).localeCompare(pseudo(b.email),"fr",{numeric:true});
