@@ -2883,6 +2883,12 @@ function videLocal(){try{for(const k of Object.keys(localStorage))if(k==="lec"||
 #semaine button{font:inherit;border:1px solid #c9d5f0;background:#fff;color:#1c2152;border-radius:10px;padding:6px 11px;cursor:pointer}
 .jour{display:flex;gap:10px;flex-wrap:wrap;align-items:center;border-top:1px solid #e3e9f8;padding:7px 0}
 .jour b{min-width:130px}.jour.auj{background:#fff4d9;border-radius:10px;padding-inline:8px}
+.acti{flex-basis:100%;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:6px 0}
+.acti .nom{font-weight:700;min-width:190px;text-align:start}.acti .choix{display:flex;gap:4px;flex-wrap:wrap}
+#semaine .acti .choix button[aria-pressed="true"]{background:#232a7c;border-color:#232a7c;color:#fff}
+.acti .dit{flex-basis:100%;margin:0;font-style:italic;overflow-wrap:anywhere}
+.acti .saisie{flex-basis:100%}.acti textarea{width:100%;box-sizing:border-box;font:inherit;border:1px solid #c9d5f0;border-radius:10px;padding:8px;margin-bottom:6px}
+details.jour{display:block}details.jour summary{cursor:pointer}
 #obsd{border:0;border-radius:18px;padding:18px;width:min(92vw,460px);color:#1c2152;background:#fff}
 #obsd::backdrop{background:#060a1ecc}
 #obsd textarea{width:100%;box-sizing:border-box;min-height:110px;font:inherit;border:1px solid #c9d5f0;border-radius:10px;padding:10px}
@@ -2936,20 +2942,52 @@ async function ouvreObservation(child,k,titre){
   };
   d.showModal();anciennes();
 }
+const TXT_COCHE={fr:{dern:"Semaine dernière",fait:"✅ Fait",pas:"❌ Pas fait",rien:"Rien à signaler",ecr:"✍️ J’ai une observation",env:"Envoyer",venir:"à venir",libre:"repos",aide:"Pour chaque activité : l’avez-vous faite, et avez-vous remarqué quelque chose ?",sans:"Pas encore de programme : indiquez les activités que vous avez faites.",ko:"Échec. Réessayez."},
+ar:{dern:"الأسبوع الماضي",fait:"✅ أنجزناه",pas:"❌ لم ننجزه",rien:"لا ملاحظات",ecr:"✍️ لدي ملاحظة",env:"إرسال",venir:"لاحقا",libre:"راحة",aide:"لكل نشاط: هل أنجزتموه؟ وهل لاحظتم شيئا؟",sans:"لا يوجد برنامج بعد: حددوا الأنشطة التي أنجزتموها.",ko:"لم يتم الحفظ. أعيدوا المحاولة."}};
 let decalage=0,signature="";
 async function programme(){
   const id=enfantCourant(),hote=document.getElementById("p-kid")?.querySelector(".wrap");if(!id||!hote)return;
   let z=document.getElementById("semaine");
   if(!z){z=document.createElement("section");z.id="semaine";const h=hote.querySelector("h2");h?h.after(z):hote.prepend(z)}
-  const x=txtSuivi(),sig=id+L+decalage;signature=sig;
-  let plan={};try{plan=await SUIVI.plan(id)}catch(e){console.error(e)}
+  const x=txtSuivi(),y=TXT_COCHE[L==="ar"?"ar":"fr"],sig=id+L+decalage;signature=sig;
+  let plan={},suivi={};try{[plan,suivi]=await Promise.all([SUIVI.plan(id),SUIVI.suivi(id)])}catch(e){console.error(e)}
   if(signature!==sig)return;
-  const debut=lundi(decalage),w=plan[cleJour(debut)],noms=new Map(catalogue(id).map(a=>[a.k,a.t]));
-  const vide=!w||(!w.note&&!Object.values(w.days||{}).some(l=>l.length));
-  z.innerHTML=`<h3>📅 ${x.prog}</h3><div class="onglets">${[x.cette,x.proch].map((t,i)=>`<button type="button" data-d="${i}" aria-pressed="${i===decalage}">${t}</button>`).join("")}</div>
-  ${vide?`<p>${x.rien}</p>`:`${w.note?`<p><b>${x.note} :</b> ${esc0(w.note)}</p>`:""}${[0,1,2,3,4,5,6].map(i=>{const d=jourDe(debut,i),l=(w.days||{})[i]||[];
-    return`<div class="jour${cleJour(d)===cleJour(new Date())?" auj":""}"><b>${d.toLocaleDateString(x.loc,{weekday:"long",day:"numeric",month:"long"})}</b>${l.map(a=>`<button type="button" data-ouvre="${esc0(a.k)}">${esc0(noms.get(a.k)||a.t)}</button>`).join("")||`<small>${x.libre}</small>`}</div>`}).join("")}`}`;
+  const debut=lundi(decalage),sem=cleJour(debut),w=plan[sem],rep=suivi[sem]||{},cat=catalogue(id),noms=new Map(cat.map(a=>[a.k,a.t]));
+  const planifie=!!w&&Object.values(w.days||{}).some(l=>l.length),aujourdhui=cleJour(new Date());
+  const jours=[0,1,2,3,4,5,6].map(i=>{
+    const d=jourDe(debut,i),futur=cleJour(d)>aujourdhui,liste=[...(planifie?(w.days[i]||[]):cat)];
+    for(const[k,r]of Object.entries(rep[i]||{}))if(!liste.some(a=>a.k===k))liste.push({k,t:r.t});
+    return{i,d,futur,liste};
+  });
+  const ligne=(j,a)=>{
+    const r=(rep[j.i]||{})[a.k]||{},nom=esc0(noms.get(a.k)||a.t),att=`data-j="${j.i}" data-k="${esc0(a.k)}" data-t="${esc0(a.t)}"`;
+    return`<div class="acti" ${att}><button type="button" class="nom" data-ouvre="${esc0(a.k)}">${nom}</button>${j.futur?`<small>${y.venir}</small>`:`
+      <span class="choix"><button type="button" data-fait="1" aria-pressed="${r.fait===true}">${y.fait}</button><button type="button" data-fait="0" aria-pressed="${r.fait===false}">${y.pas}</button></span>
+      <span class="choix"><button type="button" data-rien aria-pressed="${r.obs===""}">${y.rien}</button><button type="button" data-ecr aria-pressed="${!!r.obs}">${y.ecr}</button></span>
+      ${r.obs?`<p class="dit">« ${esc0(r.obs)} »</p>`:""}<div class="saisie" hidden><textarea maxlength="600" rows="3">${esc0(r.obs||"")}</textarea><button type="button" data-env>${y.env}</button></div>`}</div>`;
+  };
+  z.innerHTML=`<h3>📅 ${x.prog}</h3><div class="onglets">${[[-1,y.dern],[0,x.cette],[1,x.proch]].map(([n,t])=>`<button type="button" data-d="${n}" aria-pressed="${n===decalage}">${t}</button>`).join("")}</div>
+  <p>${planifie?y.aide:y.sans}</p>${w?.note?`<p><b>${x.note} :</b> ${esc0(w.note)}</p>`:""}<p class="etat" role="status"></p>
+  ${jours.map(j=>{const nomJour=j.d.toLocaleDateString(x.loc,{weekday:"long",day:"numeric",month:"long"}),auj=cleJour(j.d)===aujourdhui;
+    /* sans programme, les jours passés sont repliés pour rester lisibles */
+    const corps=j.liste.map(a=>ligne(j,a)).join("")||`<small>${y.libre}</small>`;
+    return planifie?`<div class="jour${auj?" auj":""}"><b>${nomJour}</b>${corps}</div>`:j.futur?"":`<details class="jour${auj?" auj":""}"${auj?" open":""}><summary><b>${nomJour}</b></summary>${corps}</details>`}).join("")}`;
   for(const b of z.querySelectorAll("[data-d]"))b.onclick=()=>{decalage=+b.dataset.d;programme()};
+  for(const bloc of z.querySelectorAll(".acti")){
+    const j=bloc.dataset.j,k=bloc.dataset.k,t=bloc.dataset.t,q=s=>bloc.querySelector(s);
+    const garde=async champs=>{
+      try{await SUIVI.coche(id,sem,j,k,{t,...champs});
+        const ouverts=[...z.querySelectorAll("details")].map(d=>d.open),haut=scrollY;await programme();
+        z.querySelectorAll("details").forEach((d,n)=>d.open=ouverts[n]);scrollTo(0,haut);
+      }catch(e){console.error(e);z.querySelector(".etat").textContent=y.ko}
+    };
+    for(const b of bloc.querySelectorAll("[data-fait]"))b.onclick=()=>garde({fait:b.dataset.fait==="1"});
+    if(q("[data-rien]")){
+      q("[data-rien]").onclick=()=>garde({obs:""});
+      q("[data-ecr]").onclick=()=>{q(".saisie").hidden=false;q("textarea").focus()};
+      q("[data-env]").onclick=()=>{const v=q("textarea").value.trim();if(v)garde({obs:v})};
+    }
+  }
   for(const b of z.querySelectorAll("[data-ouvre]"))b.onclick=()=>{
     lvlUI();
     for(const p of PANNEAUX)for(const a of document.querySelectorAll(`#${p} article.card`))
@@ -3034,6 +3072,8 @@ window.SUIVI={
   },
   ajoute:(child,key,title,text)=>addDoc(collection(db,"observations"),{child,key:key.slice(0,200),title:title.slice(0,200),text:text.slice(0,1000),by:auth.currentUser.uid,created:serverTimestamp()}),
   supprime:id=>deleteDoc(doc(db,"observations",id)),
+  async suivi(child){return (await getDoc(doc(db,"suivis",child))).data()?.weeks||{}},
+  coche:(child,semaine,jour,cle,champs)=>setDoc(doc(db,"suivis",child),{weeks:{[semaine]:{[jour]:{[cle]:champs}}}},{merge:true}),
   async plan(child){return (await getDoc(doc(db,"plans",child))).data()?.weeks||{}},
   enregistre:(child,semaine,contenu)=>setDoc(doc(db,"plans",child),{weeks:{[semaine]:contenu}},{merge:true})
 };
@@ -3047,15 +3087,24 @@ let semainePlan=1;
 async function vuePlan(e){
   const corps=$g("ecorps");corps.innerHTML="<p>Chargement…</p>";
   try{
-    const semaines=await SUIVI.plan(e.id);if(choisi!==e.id||onglet!=="plan")return;
-    const debut=lundi(semainePlan),cle=cleJour(debut),w=semaines[cle]||{days:{},note:""},activites=catalogue(e.id,"fr");
-    /* une activite deja prevue reste visible meme si le dossier a change */
-    for(const l of Object.values(w.days||{}))for(const a of l)if(!activites.some(x=>x.k===a.k))activites.push(a);
+    const[semaines,suivi]=await Promise.all([SUIVI.plan(e.id),SUIVI.suivi(e.id)]);if(choisi!==e.id||onglet!=="plan")return;
+    const debut=lundi(semainePlan),cle=cleJour(debut),w=semaines[cle]||{days:{},note:""},rep=suivi[cle]||{},activites=catalogue(e.id,"fr");
+    /* une activite deja prevue ou signalee reste visible meme si le dossier a change */
+    for(const l of[...Object.values(w.days||{}),...Object.values(rep).map(o=>Object.entries(o).map(([k,r])=>({k,t:r.t})))])for(const a of l)if(!activites.some(x=>x.k===a.k))activites.push({k:a.k,t:a.t});
     const jours=[0,1,2,3,4,5,6].map(i=>jourDe(debut,i));
-    corps.innerHTML=`<p class="ligne" style="flex-wrap:wrap">${[[1,"Semaine prochaine"],[0,"Cette semaine"]].map(([n,t])=>`<button type="button" data-s="${n}" class="${n===semainePlan?"pri":""}">${t}</button>`).join("")}</p>
+    const faits=[],notes=[];let oui=0,non=0;
+    for(let i=0;i<7;i++)for(const[k,r]of Object.entries(rep[i]||{})){
+      if(r.fait===true)oui++;if(r.fait===false)non++;
+      faits.push({i,r});
+    }
+    faits.sort((a,b)=>a.i-b.i);
+    const marque=r=>!r?"":(r.fait===true?"✅":r.fait===false?"❌":"")+(r.obs?"💬":"");
+    corps.innerHTML=`<p class="ligne" style="flex-wrap:wrap">${[[1,"Semaine prochaine"],[0,"Cette semaine"],[-1,"Semaine dernière"]].map(([n,t])=>`<button type="button" data-s="${n}" class="${n===semainePlan?"pri":""}">${t}</button>`).join("")}</p>
     <h3>Du lundi ${jours[0].toLocaleDateString("fr-FR",{day:"numeric",month:"long"})} au dimanche ${jours[6].toLocaleDateString("fr-FR",{day:"numeric",month:"long"})}</h3>
-    ${activites.length?`<p>Cochez les jours de chaque activité.</p><div style="overflow-x:auto"><table class="cal"><tr><th></th>${["Lun","Mar","Mer","Jeu","Ven","Sam","Dim"].map((n,i)=>`<th>${n}<br><small>${jours[i].getDate()}</small></th>`).join("")}</tr>
-    ${activites.map((a,j)=>`<tr><th scope="row">${esc0(a.t)}</th>${jours.map((d,i)=>`<td><input type="checkbox" data-a="${j}" data-j="${i}" aria-label="${esc0(a.t)} ${d.toLocaleDateString("fr-FR",{weekday:"long"})}"${((w.days||{})[i]||[]).some(x=>x.k===a.k)?" checked":""}></td>`).join("")}</tr>`).join("")}</table></div>`:"<p>Aucune activité pour cet enfant. Ajoutez des guides dans son dossier.</p>"}
+    <p><b>Réponses des parents :</b> ${oui} fait(s), ${non} non fait(s). <small>✅ fait · ❌ pas fait · 💬 observation</small></p>
+    ${activites.length?`<p>Cochez les jours prévus pour chaque activité.</p><div style="overflow-x:auto"><table class="cal"><tr><th></th>${["Lun","Mar","Mer","Jeu","Ven","Sam","Dim"].map((n,i)=>`<th>${n}<br><small>${jours[i].getDate()}</small></th>`).join("")}</tr>
+    ${activites.map((a,j)=>`<tr><th scope="row">${esc0(a.t)}</th>${jours.map((d,i)=>`<td><input type="checkbox" data-a="${j}" data-j="${i}" aria-label="${esc0(a.t)} ${d.toLocaleDateString("fr-FR",{weekday:"long"})}"${((w.days||{})[i]||[]).some(x=>x.k===a.k)?" checked":""}><div>${marque((rep[i]||{})[a.k])}</div></td>`).join("")}</tr>`).join("")}</table></div>`:"<p>Aucune activité pour cet enfant. Ajoutez des guides dans son dossier.</p>"}
+    <div class="bloc" style="margin-top:12px"><h3>Détail des réponses</h3>${faits.length?faits.map(({i,r})=>`<p style="margin:6px 0;overflow-wrap:anywhere"><b>${jours[i].toLocaleDateString("fr-FR",{weekday:"long",day:"numeric"})}</b> · ${esc0(r.t||"")} : ${r.fait===true?"✅ fait":r.fait===false?"❌ pas fait":"non précisé"}${r.obs?` · 💬 ${esc0(r.obs)}`:r.obs===""?" · rien à signaler":""}</p>`).join(""):"<p>Aucune réponse pour cette semaine.</p>"}</div>
     <label class="f" style="margin-top:12px">Mot pour les parents (facultatif)<textarea id="pnote" maxlength="600" rows="3">${esc0(w.note||"")}</textarea></label>
     <button class="pri" type="button" id="psauve">Enregistrer le calendrier</button>`;
     for(const b of corps.querySelectorAll("[data-s]"))b.onclick=()=>{semainePlan=+b.dataset.s;vuePlan(e)};
